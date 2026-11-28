@@ -221,9 +221,6 @@ def _add(found: list[RawSite], node, original: str, mutant: str, category: str) 
 
 
 def _is_statement(node_type: str) -> bool:
-    # A bash `{ ... }` body is a `compound_statement`, but it holds statements and is none itself.
-    if node_type == "compound_statement":
-        return False
     return node_type.endswith("_statement") or node_type.endswith("_declaration")
 
 
@@ -470,6 +467,10 @@ def discover_raw(source: str, language: str, path: str) -> list[RawSite]:
         _visit_clojure(tree.root_node, data, found)
     else:
         _visit(tree.root_node, data, language, found)
+    if language == "bash":
+        # A branch body is no statement of its own here, so a site keeps its own line.
+        for site in found:
+            site.anchor_line = site.line
     found.sort(key=lambda site: (site.line, site.start, site.end))
     return found
 

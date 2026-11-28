@@ -97,3 +97,18 @@ def test_a_negation_inside_double_brackets_is_removed_once(tmp_path):
 def test_a_negated_bash_command_loses_its_bang_once(tmp_path):
     sites = _sites(tmp_path, "f() { ! grep x y; }\n")
     assert _described(sites) == [("!", "")]
+
+
+def test_a_bash_site_in_a_branch_body_is_anchored_to_its_own_line(tmp_path):
+    source = """f() {
+  if [ "$1" -gt 1 ]; then
+    true
+  fi
+}
+"""
+    sites = _sites(tmp_path, source)
+    assert [(site.original, site.line, site.anchor_line) for site in sites] == [
+        ("-gt", 2, 2),
+        ("1", 2, 2),
+        ("true", 3, 3),
+    ]
