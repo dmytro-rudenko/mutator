@@ -372,7 +372,12 @@ def _visit_bool_lit(node, data: bytes, found: list[RawSite]) -> None:
 def _visit_bash(node, token: str, parent: str, found: list[RawSite]) -> None:
     if node.type == "test_operator" and token in _BASH_TEST_OPERATORS:
         _add(found, node, token, _BASH_TEST_OPERATORS[token], "comparison")
-    elif token in {"&&", "||"} and parent == "list":
+    else:
+        _visit_bash_command(node, token, parent, found)
+
+
+def _visit_bash_command(node, token: str, parent: str, found: list[RawSite]) -> None:
+    if token in {"&&", "||"} and parent == "list":
         _add(found, node, token, _BINARY[token], "logical")
     elif token == "!" and parent == "negated_command":
         _add(found, node, token, "", "unary")

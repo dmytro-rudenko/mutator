@@ -264,9 +264,15 @@ def covered_lines(root: Path, source_path: Path, language: str) -> set[int] | No
         if html is not None:
             return html
     if language == "bash":
-        covered = _covered_from_pairs(_lookup(bundle.cobertura, path))
-        if covered is None and (bundle.bash_unavailable or crapper.runners.kcov_path() is None):
-            lines = source_path.read_text(encoding="utf-8").splitlines()
-            return set(range(1, len(lines) + 1))
-        return covered
+        return _bash_lines(crapper, bundle, source_path, path)
     return _covered_from_pairs(_lookup(bundle.lcov, path))
+
+
+def _bash_lines(crapper, bundle, source_path: Path, path: str) -> set[int] | None:
+    """kcov's lines, or every line when bash coverage cannot be measured."""
+
+    covered = _covered_from_pairs(_lookup(bundle.cobertura, path))
+    if covered is None and (bundle.bash_unavailable or crapper.runners.kcov_path() is None):
+        lines = source_path.read_text(encoding="utf-8").splitlines()
+        return set(range(1, len(lines) + 1))
+    return covered

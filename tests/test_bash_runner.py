@@ -71,6 +71,29 @@ def test_without_kcov_a_non_ascii_script_covers_every_line(tmp_path, monkeypatch
     assert covered_lines(tmp_path, source, "bash") == {1, 2}
 
 
+def test_with_kcov_a_script_missing_from_the_report_is_absent(tmp_path, monkeypatch):
+    from mutator.coverage import covered_lines
+
+    monkeypatch.delenv("KCOV", raising=False)
+    monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/kcov")
+    source = tmp_path / "x.sh"
+    source.write_text("a\nb\n")
+    assert covered_lines(tmp_path, source, "bash") is None
+
+
+def test_an_unavailable_marker_covers_every_line_even_with_kcov(tmp_path, monkeypatch):
+    from mutator.coverage import covered_lines
+
+    monkeypatch.delenv("KCOV", raising=False)
+    monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/kcov")
+    source = tmp_path / "x.sh"
+    source.write_text("a\nb\nc\n")
+    marker = tmp_path / "target" / "coverage" / "bash" / "unavailable"
+    marker.parent.mkdir(parents=True)
+    marker.write_text("")
+    assert covered_lines(tmp_path, source, "bash") == {1, 2, 3}
+
+
 def test_a_bash_test_linked_from_outside_the_root_does_not_break_the_plan(tmp_path):
     root = tmp_path / "proj"
     outside = tmp_path / "elsewhere"
