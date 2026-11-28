@@ -68,6 +68,8 @@ def is_private(language: str, name: str, source: str, start: int, end: int) -> b
         return _typescript_private(name, header)
     if language == "swift":
         return _swift_private(header)
+    if language == "bash":
+        return name.startswith("_")
     return False
 
 

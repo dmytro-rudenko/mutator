@@ -6,6 +6,9 @@ Swift use the same decisions as Java, spelled in that language. TypeScript
 also mutates `??` to `||` and `?.` to `.` (removed on a call or index).
 Swift mutates `??` to `||` and wraps a boolean condition of `if`, `guard`,
 `while`, or `repeat-while` in `!()`. JavaScript files use the TypeScript rules.
+Bash mutates test operators (`-gt` to `-ge`, `-z` to `-n`), `&&` and `||` between
+commands, `!` before a command, and `true` or `false` as a command. `=` in `[ ]`
+becomes `!=`; arithmetic `/` stays as it is.
 """
 
 from __future__ import annotations
@@ -45,6 +48,17 @@ _BINARY_PARENTS = {
     "conjunction_expression",
     "disjunction_expression",
     "nil_coalescing_expression",
+}
+
+_BASH_TEST_OPERATORS = {
+    "-eq": "-ne",
+    "-ne": "-eq",
+    "-lt": "-le",
+    "-le": "-lt",
+    "-gt": "-ge",
+    "-ge": "-gt",
+    "-z": "-n",
+    "-n": "-z",
 }
 
 _UNARY_PARENTS = {"unary_expression", "unary_operator", "not_operator", "prefix_expression"}
@@ -157,7 +171,7 @@ def _category(token: str) -> str:
         return "arithmetic"
     if token in {">", ">=", "<", "<="}:
         return "comparison"
-    if token in {"==", "!=", "===", "!=="}:
+    if token in {"=", "==", "!=", "===", "!=="}:
         return "equality"
     if token in {"&&", "||", "??", "and", "or"}:
         return "logical"
@@ -165,8 +179,10 @@ def _category(token: str) -> str:
 
 
 def _binary_mutant(language: str, token: str) -> str | None:
-    if language == "go" and token == "/":
+    if language in {"go", "bash"} and token == "/":
         return None
+    if language == "bash" and token == "=":
+        return "!="
     if token == "??" and language not in {"typescript", "swift"}:
         return None
     return _BINARY.get(token)
@@ -205,6 +221,9 @@ def _add(found: list[RawSite], node, original: str, mutant: str, category: str) 
 
 
 def _is_statement(node_type: str) -> bool:
+    # A bash `{ ... }` body is a `compound_statement`, but it holds statements and is none itself.
+    if node_type == "compound_statement":
+        return False
     return node_type.endswith("_statement") or node_type.endswith("_declaration")
 
 
@@ -353,6 +372,17 @@ def _visit_bool_lit(node, data: bytes, found: list[RawSite]) -> None:
         _add(found, node, text, _BOOLEANS[text], "boolean")
 
 
+def _visit_bash(node, token: str, parent: str, found: list[RawSite]) -> None:
+    if node.type == "test_operator" and token in _BASH_TEST_OPERATORS:
+        _add(found, node, token, _BASH_TEST_OPERATORS[token], "comparison")
+    elif token in {"&&", "||"} and parent == "list":
+        _add(found, node, token, _BINARY[token], "logical")
+    elif token == "!" and parent == "negated_command":
+        _add(found, node, token, "", "unary")
+    elif token in {"true", "false"} and node.type == "word" and parent == "command_name":
+        _add(found, node, token, _BOOLEANS[token], "boolean")
+
+
 def _visit_leaf(node, data: bytes, language: str, found: list[RawSite]) -> None:
     # A literal sits inside the same expression as an operator, so these
     # checks are independent. `0` is a child of `a > 0`, not an operator.
@@ -364,6 +394,8 @@ def _visit_leaf(node, data: bytes, language: str, found: list[RawSite]) -> None:
     _visit_negation(node, token, parent, found)
     _visit_boolean_token(node, token, found)
     _visit_constant(node, token, found)
+    if language == "bash":
+        _visit_bash(node, token, parent, found)
 
 
 def _ends_swift_conditions(node, child) -> bool:
