@@ -325,8 +325,19 @@ def _parent_type(node) -> str:
     return node.parent.type
 
 
+def _in_bash_test(node) -> bool:
+    """True inside `[ ]` or `[[ ]]`, where `=` compares; in arithmetic it assigns."""
+
+    current = node.parent
+    while current is not None and current.type in {"binary_expression", "parenthesized_expression"}:
+        current = current.parent
+    return current is not None and current.type == "test_command"
+
+
 def _visit_binary(node, token: str, parent: str, language: str, found: list[RawSite]) -> None:
     if parent not in _BINARY_PARENTS:
+        return
+    if language == "bash" and token == "=" and not _in_bash_test(node):
         return
     mutant = _binary_mutant(language, token)
     if mutant is not None:
@@ -346,8 +357,9 @@ def _visit_not(node, token: str, parent: str, found: list[RawSite]) -> None:
         _add(found, node, token, "", "unary")
 
 
-def _visit_negation(node, token: str, parent: str, found: list[RawSite]) -> None:
-    if token == "-" and parent in _UNARY_PARENTS:
+def _visit_negation(node, token: str, parent: str, language: str, found: list[RawSite]) -> None:
+    # Bash arithmetic mutates no unary minus.
+    if token == "-" and parent in _UNARY_PARENTS and language != "bash":
         _add(found, node, token, "", "unary")
 
 
@@ -393,7 +405,7 @@ def _visit_leaf(node, data: bytes, language: str, found: list[RawSite]) -> None:
     _visit_binary(node, token, parent, language, found)
     _visit_optional(node, token, language, found)
     _visit_not(node, token, parent, found)
-    _visit_negation(node, token, parent, found)
+    _visit_negation(node, token, parent, language, found)
     _visit_boolean_token(node, token, found)
     _visit_constant(node, token, found)
     if language == "bash":

@@ -68,6 +68,21 @@ def test_a_single_equals_in_a_bash_test_becomes_not_equals(tmp_path):
     assert _pairs(sites) == {("=", "!=")}
 
 
+def test_arithmetic_assignment_in_bash_is_not_turned_into_not_equals(tmp_path):
+    source = "f() {\n  (( n = 5 ))\n  for ((i = 0; i < 3; i++)); do :; done\n}\n"
+    assert ("=", "!=") not in _pairs(_sites(tmp_path, source))
+
+
+def test_unary_minus_in_bash_arithmetic_is_not_deleted(tmp_path):
+    source = "f() {\n  x=$(( -y ))\n  [[ -1 -eq $x ]]\n}\n"
+    assert ("-", "") not in _pairs(_sites(tmp_path, source))
+
+
+def test_an_equals_in_double_brackets_with_a_connective_becomes_not_equals(tmp_path):
+    sites = _sites(tmp_path, 'f() { [[ $a = b && $c = d ]]; }\n')
+    assert _described(sites).count(("=", "!=")) == 2
+
+
 def test_bash_functions_starting_with_an_underscore_are_private(tmp_path):
     source = "f() { :; }\n_g() { :; }\n"
     assert is_private("bash", "_g", source, 2, 2) is True

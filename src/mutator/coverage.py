@@ -273,6 +273,5 @@ def _bash_lines(crapper, bundle, source_path: Path, path: str) -> set[int] | Non
 
     covered = _covered_from_pairs(_lookup(bundle.cobertura, path))
     if covered is None and (bundle.bash_unavailable or crapper.runners.kcov_path() is None):
-        lines = source_path.read_text(encoding="utf-8").splitlines()
-        return set(range(1, len(lines) + 1))
+        return set(range(1, len(source_path.read_bytes().splitlines()) + 1))
     return covered

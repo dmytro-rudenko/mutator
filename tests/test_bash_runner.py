@@ -102,3 +102,13 @@ def test_a_bash_test_linked_from_outside_the_root_does_not_break_the_plan(tmp_pa
     (root / "x.test.sh").symlink_to(outside / "x.test.sh")
     command, _ = plan_command(root, root / "x.sh", "bash", None)
     assert command.startswith("bash ") and command.endswith("x.test.sh")
+
+
+def test_without_kcov_a_latin1_script_covers_every_line(tmp_path, monkeypatch):
+    from mutator.coverage import covered_lines
+
+    monkeypatch.delenv("KCOV", raising=False)
+    monkeypatch.setattr("shutil.which", lambda name: None)
+    source = tmp_path / "x.sh"
+    source.write_bytes("echo 'café'\necho ok\necho done\n".encode("latin-1"))
+    assert covered_lines(tmp_path, source, "bash") == {1, 2, 3}
