@@ -254,8 +254,6 @@ def covered_lines(root: Path, source_path: Path, language: str) -> set[int] | No
     path = source_path.resolve().as_posix()
     if language == "java":
         return _lookup(_jacoco_index(root), path)
-    if language == "bash" and crapper.runners.kcov_path() is None:
-        return set(range(1, len(source_path.read_text().splitlines()) + 1))
     bundle = crapper.coverage.load_bundle(root)
     if language == "go":
         return _go_lines(root, bundle.go_profile, path)
@@ -266,5 +264,9 @@ def covered_lines(root: Path, source_path: Path, language: str) -> set[int] | No
         if html is not None:
             return html
     if language == "bash":
-        return _covered_from_pairs(_lookup(bundle.cobertura, path))
+        covered = _covered_from_pairs(_lookup(bundle.cobertura, path))
+        if covered is None and (bundle.bash_unavailable or crapper.runners.kcov_path() is None):
+            lines = source_path.read_text(encoding="utf-8").splitlines()
+            return set(range(1, len(lines) + 1))
+        return covered
     return _covered_from_pairs(_lookup(bundle.lcov, path))

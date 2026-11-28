@@ -302,7 +302,7 @@ def _bash_plan(root: Path, source: Path) -> tuple[Command, Path]:
     parts = []
     for test in chosen:
         tool = "bats" if test.suffix == ".bats" else "bash"
-        parts.append(f"{tool} {shlex.quote(test.relative_to(root).as_posix())}")
+        parts.append(f"{tool} {shlex.quote(Path(os.path.relpath(test, root)).as_posix())}")
     return " && ".join(parts), root
 
 
