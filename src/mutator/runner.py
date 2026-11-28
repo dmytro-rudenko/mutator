@@ -279,6 +279,33 @@ def _swift_plan(
     return _xcode_command(project, scheme, destination), project.parent
 
 
+_BASH_TEST_SUFFIXES = (".test.sh", ".test.bash", "_test.sh", "_test.bash", ".bats")
+
+
+def _bash_stem(name: str) -> str:
+    """The source name a bash test file is named after."""
+    for suffix in _BASH_TEST_SUFFIXES:
+        if name.endswith(suffix):
+            return name[: -len(suffix)]
+    if name.startswith("test_"):
+        return name[len("test_"):].rsplit(".", 1)[0]
+    return name
+
+
+def _bash_plan(root: Path, source: Path) -> tuple[Command, Path]:
+    """Run the bash tests named after the source, or every bash test."""
+    tests = ensure_crapper().discover.bash_tests(root)
+    stem = source.name.rsplit(".", 1)[0]
+    chosen = [test for test in tests if _bash_stem(test.name) == stem] or tests
+    if not chosen:
+        return ["false"], root
+    parts = []
+    for test in chosen:
+        tool = "bats" if test.suffix == ".bats" else "bash"
+        parts.append(f"{tool} {shlex.quote(test.relative_to(root).as_posix())}")
+    return " && ".join(parts), root
+
+
 _PLANS = {
     "clojure": _clojure_plan,
     "java": _java_plan,
@@ -286,6 +313,7 @@ _PLANS = {
     "typescript": _typescript_plan,
     "rust": _rust_plan,
     "python": _python_plan,
+    "bash": _bash_plan,
 }
 
 
